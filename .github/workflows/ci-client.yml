@@ -1,23 +1,12 @@
 # =============================================================================
 # Continuous Integration: client (React, Core.Client)
 #
-# Runs on every push to main, stage or development, and on every pull request
-# targeting those branches, but only when client files changed. All steps run
-# in Core.Client.
+# Reusable: called by ci.yml. All steps run in Core.Client.
 # =============================================================================
 name: CI Client
 
 on:
-  push:
-    branches: [main, stage, development]
-    paths:
-      - 'Core.Client/**'
-      - '.github/workflows/ci-client.yml'
-  pull_request:
-    branches: [main, stage, development]
-    paths:
-      - 'Core.Client/**'
-      - '.github/workflows/ci-client.yml'
+  workflow_call:
 
 # Least privilege: these jobs only read the repository.
 permissions:
@@ -33,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

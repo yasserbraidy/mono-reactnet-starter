@@ -5,28 +5,13 @@
 # empty database -> migrations -> API up -> the seeded admin can sign in.
 # No client, no npm: the API runs from its Release build, where SpaProxy is not
 # even referenced, and the Development launch profile (which starts Vite) is not used.
+#
+# Reusable: called by ci.yml.
 # =============================================================================
 name: CI Quick start
 
 on:
-  push:
-    branches: [main, stage, development]
-    paths:
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'BackendStarter.slnx'
-      - '.github/workflows/ci-quickstart.yml'
-  pull_request:
-    branches: [main, stage, development]
-    paths:
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'BackendStarter.slnx'
-      - '.github/workflows/ci-quickstart.yml'
+  workflow_call:
 
 # Least privilege: these jobs only read the repository.
 permissions:
@@ -58,16 +43,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
       # Cache the NuGet packages (keyed on the project files) so a warm run skips the download.
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Core.Api.Common;
 using Core.Api.Common.Mapping;
 using Core.Application.Common;
 using Core.Application.Features.Platform.Commands.CompleteSetup;
@@ -38,7 +39,8 @@ public sealed class PlatformController(IMediator mediator, IWebHostEnvironment e
     /// Emergency command: revokes every refresh token of every user, stores the
     /// access-token cutoff, closes realtime connections, and returns a fresh token pair
     /// for the caller (who re-authenticated with password + MFA code). Cookie handling
-    /// and the response shape mirror <c>POST /api/v1/auth/login</c> exactly.
+    /// and the response shape mirror <c>POST /api/v1/auth/login</c> exactly, including native mode
+    /// (<see cref="NativeClientMode"/>): the refresh token is then in the body and no cookie is set.
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [EnableRateLimiting("auth")]
@@ -48,6 +50,12 @@ public sealed class PlatformController(IMediator mediator, IWebHostEnvironment e
         if (!result.IsSuccess)
         {
             return this.ToActionResult(result);
+        }
+
+        if (NativeClientMode.IsRequested(Request))
+        {
+            return this.ToActionResult(Result<NativeRevokeAllSessionsResponse>.Success(
+                new NativeRevokeAllSessionsResponse(result.Value!.AccessToken, result.Value.RefreshToken, result.Value.MustChangeCredentials)));
         }
 
         SetRefreshTokenCookie(result.Value!.RefreshToken);
@@ -142,6 +150,9 @@ public sealed class PlatformController(IMediator mediator, IWebHostEnvironment e
     /// <summary>Same wire shape as <c>AuthController.AccessTokenResponse</c> — the refresh
     /// token travels only in the HttpOnly cookie, never in the body.</summary>
     public sealed record RevokeAllSessionsResponse(string AccessToken, bool MustChangeCredentials);
+
+    /// <summary>The answer for a native client: <see cref="RevokeAllSessionsResponse"/> plus the new refresh token.</summary>
+    public sealed record NativeRevokeAllSessionsResponse(string AccessToken, string RefreshToken, bool MustChangeCredentials);
 }
 
 public sealed record SetMfaChannelBody(bool Enabled, string Password, bool RetireFirst = false, int? RetireDays = null);

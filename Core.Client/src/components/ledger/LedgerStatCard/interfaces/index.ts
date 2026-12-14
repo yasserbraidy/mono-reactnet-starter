@@ -1,13 +1,7 @@
 import type { ReactNode } from 'react'
 
 export type LedgerStatTone =
-    | 'blue'
-    | 'emerald'
-    | 'rose'
-    | 'amber'
-    | 'violet'
-    | 'cyan'
-    | 'slate'
+    'blue' | 'emerald' | 'rose' | 'amber' | 'violet' | 'cyan' | 'slate'
 
 export type LedgerStatFormat = 'currency' | 'count' | 'percent'
 

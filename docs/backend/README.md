@@ -1186,6 +1186,9 @@ time, so it is rejected whenever a cutoff exists.
 
 The refresh token is stored as **SHA-256 hash** in the `RefreshTokens` table — never the raw value.
 
+**Native clients** send `X-Client: native` (and no `Origin`): the refresh token then travels in the request and
+response body instead of the cookie. See [`docs/frontend-integration.md`](../frontend-integration.md).
+
 **Emergency revocation** — `POST /platform/sessions/revoke-all` (platform admin, password + MFA
 re-auth) revokes every refresh token of every user in one UPDATE **and** stores
 `AppSettings.TokensValidAfter`, which makes JWT validation reject every access token issued before
@@ -2110,6 +2113,22 @@ variable `STAGING_DEPLOY_ENABLED` is `true`**. Server setup, secrets and operati
 docker build --target migrator -t backend-starter-migrator .        # migration bundle image
 docker run --rm backend-starter-migrator --connection "Host=…;Database=…;Username=…;Password=…"
 ```
+
+---
+
+## Media uploads
+
+`POST /api/v1/media/uploads` returns a presigned R2 `PUT`; after uploading, the client calls
+`POST /api/v1/media/{id}/uploaded`. Images only, and only with `FileStorage:Provider=Cloudflare`. The content is not
+processed or inspected. Full rules and limits: [`CLAUDE.md`](CLAUDE.md) → "Media uploads".
+
+---
+
+## Domain event outbox
+
+A command handler adds an `OutboxEvent` in the same `SaveChanges` as its change; the per-minute job
+`DomainOutboxDispatch` runs the `IOutboxEventHandler` registered for its type, with retries and a dead letter.
+Delivery is at least once, so handlers must be idempotent. Full rules: [`CLAUDE.md`](CLAUDE.md) → "Domain outbox".
 
 ---
 

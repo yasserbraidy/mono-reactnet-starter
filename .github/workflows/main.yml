@@ -1,0 +1,101 @@
+# =============================================================================
+# Push to main: do not repeat the CI.
+#
+# main only receives stage through a merge commit. The commit hash is new, the git
+# tree is the same, so the images stage published for that tree are retagged "main".
+#
+# Safety net, not a normal path: if either image is missing, the full CI runs here
+# and publishes it. Both outcomes are printed in the run.
+# =============================================================================
+name: Main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promote:
+    name: Promote the stage images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      found: ${{ steps.promote.outputs.found }}
+    env:
+      IMAGE_APP: ghcr.io/${{ github.repository }}
+      IMAGE_MIGRATOR: ghcr.io/${{ github.repository }}-migrator
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Retag the images built for this tree
+        id: promote
+        shell: bash
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          found=true
+          for image in "$IMAGE_APP" "$IMAGE_MIGRATOR"; do
+            # The registry's own message is printed when the lookup fails.
+            if ! docker buildx imagetools inspect "$image:tree-$tree" > /dev/null; then
+              echo "No usable image $image:tree-$tree."
+              found=false
+            fi
+          done
+
+          if [ "$found" = true ]; then
+            for image in "$IMAGE_APP" "$IMAGE_MIGRATOR"; do
+              docker buildx imagetools create --tag "$image:main" "$image:tree-$tree"
+            done
+            message="Promoted: the images stage built for tree $tree are now tagged main. CI is not repeated."
+            echo "::notice::$message"
+          else
+            message="No stage image for tree $tree. Running the FULL CI on main instead (safety net: check why stage did not publish)."
+            echo "::warning::$message"
+          fi
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend
+    needs: promote
+    if: ${{ needs.promote.outputs.found == 'false' }}
+    uses: ./.github/workflows/ci-backend.yml
+
+  client:
+    name: Client
+    needs: promote
+    if: ${{ needs.promote.outputs.found == 'false' }}
+    uses: ./.github/workflows/ci-client.yml
+
+  quickstart:
+    name: Quick start
+    needs: promote
+    if: ${{ needs.promote.outputs.found == 'false' }}
+    uses: ./.github/workflows/ci-quickstart.yml
+
+  docker-publish:
+    name: Docker publish
+    needs: [promote, backend, client, quickstart]
+    if: ${{ needs.promote.outputs.found == 'false' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci-docker.yml
+    with:
+      publish: true
+      extra-tag: main

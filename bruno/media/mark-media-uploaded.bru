@@ -1,0 +1,16 @@
+# Owner only. Checks the stored object (size and type must match what was declared). 409 Media.NotUploaded; 422 Media.Rejected (the asset becomes Failed and the object is deleted).
+meta {
+  name: Mark Media Uploaded
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/media/{{mediaId}}/uploaded
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Core.Domain.Events;
 using Core.Domain.Activity;
 using Core.Domain.Identity;
 using Core.Domain.Notifications;
@@ -7,6 +8,7 @@ namespace Core.Application.Common.Interfaces;
 
 public interface IApplicationDbContext
 {
+    DbSet<OutboxEvent> OutboxEvents { get; }
     DbSet<User> Users { get; }
     DbSet<MfaSettings> MfaSettings { get; }
     DbSet<NotificationSettings> NotificationSettings { get; }
