@@ -131,10 +131,7 @@ export async function apiRequestMfaReset(identifier: string) {
 }
 
 export type MfaResetStatusValue =
-    | 'Pending'
-    | 'Processing'
-    | 'Completed'
-    | 'Cancelled'
+    'Pending' | 'Processing' | 'Completed' | 'Cancelled'
 
 export interface MfaResetStatusDto {
     status: MfaResetStatusValue

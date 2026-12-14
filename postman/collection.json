@@ -106,6 +106,10 @@
     {
       "key": "apiKey",
       "value": ""
+    },
+    {
+      "key": "mediaId",
+      "value": ""
     }
   ],
   "item": [
@@ -672,6 +676,82 @@
                 "v1",
                 "auth",
                 "my-workspaces"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "description": "Emails a 6-digit password-reset code. identifier is an email or a username. Always 200, whether or not the account exists. 403 Feature.Disabled while email is inactive (the login page hides the link: GET /settings returns passwordResetByEmail).",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "forgot-password"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Reset Password With Code",
+          "description": "Chooses a new password with the emailed code. Signs every session out. 401 Auth.InvalidResetCode for any wrong, expired, burned or unknown-account case (5 wrong guesses burn the code), 422 for a password that breaks the rules, 403 Feature.Disabled while email is inactive.",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"user@example.com\",\n  \"code\": \"123456\",\n  \"newPassword\": \"ChangeMe!12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "reset-password"
               ],
               "query": []
             }
@@ -2266,6 +2346,78 @@
               "query": []
             }
           }
+        },
+        {
+          "name": "Verify Email Code",
+          "description": "Confirms the caller's email with the 6-digit code from the verification email. Reachable while the sign-in gate is on. 401 Auth.InvalidVerificationCode for a wrong, expired or burned code (5 wrong guesses burn it - request a new one). 403 Feature.Disabled while email is inactive.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account/email/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account",
+                "email",
+                "verify"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Correct Email",
+          "description": "Replaces a still-unverified email (typo) and sends a new code to the new address; old codes stop working. 409 Email.AlreadyVerified once verified, 409 User.EmailTaken, 422 Email.Unchanged. Reachable while the sign-in gate is on. 403 Feature.Disabled while email is inactive.",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEmail\": \"me@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account/email/correct",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account",
+                "email",
+                "correct"
+              ],
+              "query": []
+            }
+          }
         }
       ]
     },
@@ -3814,6 +3966,28 @@
               "query": []
             }
           }
+        },
+        {
+          "name": "Get Allowed Domains",
+          "description": "Platform admin or workspace admin. Returns { isManaged, domains }. 403 Workspace.NotAdmin; 404 Workspace.NotFound.",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/allowed-domains",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workspaces",
+                "{{workspaceId}}",
+                "allowed-domains"
+              ],
+              "query": []
+            }
+          }
         }
       ]
     },
@@ -4692,6 +4866,28 @@
                   "language": "json"
                 }
               }
+            }
+          }
+        },
+        {
+          "name": "List Resend Templates",
+          "description": "Requires: platform admin (checked in handler). The templates published in the Resend account (picker for the test panel). A bad or sending-only key returns an error text in the result, not a failure.",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/integrations/{{integrationId}}/resend-templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "{{integrationId}}",
+                "resend-templates"
+              ],
+              "query": []
             }
           }
         }
@@ -5584,6 +5780,43 @@
               "query": []
             }
           }
+        },
+        {
+          "name": "Set User Email Verification",
+          "description": "Requires: platform admin, or a support user for members of granted organisations (checked in handler). markVerified alone marks the current email verified. email replaces the address: it stays unverified (and gets a new code when email is active) unless markVerified is also true. 403 Email.OverrideNotAllowed (outside granted organisations), 403 Users.TargetIsPlatformAdmin, 409 User.EmailTaken. Logged as EmailVerificationOverride.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": null,\n  \"markVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/platform/users/{{userId}}/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "platform",
+                "users",
+                "{{userId}}",
+                "email"
+              ],
+              "query": []
+            }
+          }
         }
       ]
     },
@@ -5755,6 +5988,89 @@
                 "api",
                 "v1",
                 "activity"
+              ],
+              "query": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "item": [
+        {
+          "name": "Get Media Status",
+          "description": "Owner only: another member's or another workspace's id is 404 Media.NotFound. Statuses: Pending, Uploaded, Processing, Ready, Failed (only Pending, Uploaded and Failed are set today).",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/{{mediaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "{{mediaId}}"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Create Media Upload",
+          "description": "Starts a direct image upload to R2: PUT the file to uploadUrl with exactly the returned headers, then call Mark Media Uploaded. Store the returned id as {{mediaId}}. kind 1 = Image (video is not available). mimeType image/jpeg, image/png or image/webp; at most 5 MB, 1080 x 1440. 409 Media.StorageNotConfigured unless FileStorage:Provider is Cloudflare; 422 Media.KindNotSupported.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": 1,\n  \"mimeType\": \"image/webp\",\n  \"sizeBytes\": 204800,\n  \"width\": 1080,\n  \"height\": 1440\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "uploads"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Mark Media Uploaded",
+          "description": "Owner only. Checks the stored object (size and type must match what was declared). 409 Media.NotUploaded; 422 Media.Rejected (the asset becomes Failed and the object is deleted).",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/{{mediaId}}/uploaded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "{{mediaId}}",
+                "uploaded"
               ],
               "query": []
             }

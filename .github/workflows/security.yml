@@ -7,6 +7,9 @@
 # Review the output in the GitHub Actions run summary each week.
 # Update packages with known vulnerabilities immediately.
 # Update outdated packages as part of your regular maintenance cycle.
+#
+# The second job (Trivy, filesystem) also checks the client lock file, committed secrets and the
+# Dockerfile configuration. Its report is in the run summary; accepted findings go in .trivyignore.
 # =============================================================================
 name: Security Scan Backend
 
@@ -22,6 +25,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   security-scan:
     name: Vulnerability and Outdated Package Scan
@@ -32,19 +39,19 @@ jobs:
       # 1. Check out the repository so dotnet can read the .csproj files.
       # -----------------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # -----------------------------------------------------------------------
       # 2. Install the .NET 11 SDK.
       # -----------------------------------------------------------------------
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
       # Cache the NuGet packages (keyed on the project files) so a warm run skips the download.
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -85,3 +92,68 @@ jobs:
       - name: Check for outdated packages
         run: dotnet list package --outdated
         continue-on-error: true
+
+  # ---------------------------------------------------------------------------
+  # Trivy filesystem scan. The job above only reads the NuGet packages (dotnet list package);
+  # this one adds what that does not look at: the npm lock file of the client, secrets that
+  # were committed by mistake, and configuration problems in the Dockerfile.
+  # unknown (verify): whether Trivy reads the NuGet packages of this repository; the dotnet job
+  # above stays the NuGet check either way.
+  # ---------------------------------------------------------------------------
+  filesystem-scan:
+    name: Trivy filesystem scan (dependencies, secrets, configuration)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Report: every severity and all three checks, never fails. Shown in the run summary below.
+      - name: Scan the repository (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: table
+          output: ${{ runner.temp }}/trivy-fs.txt
+          exit-code: '0'
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Show the scan report in the run summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          file="$RUNNER_TEMP/trivy-fs.txt"
+          [ -f "$file" ] || exit 0
+          found=$(grep -Eo 'Total: [0-9]+' "$file" | awk '{sum += $2} END {print sum + 0}')
+          {
+            echo "### Trivy: repository files ($found finding(s), all severities)"
+            echo '<details><summary>Report</summary>'
+            echo
+            echo '```'
+            cat "$file"
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$found" -gt 0 ]; then
+            echo "::warning title=Trivy::The repository scan has $found finding(s). The job fails only for fixable HIGH and CRITICAL vulnerabilities and for HIGH and CRITICAL secrets; see the run summary."
+          fi
+
+      # Gate: HIGH and CRITICAL vulnerabilities (only with a fix) and secrets. Configuration
+      # findings stay in the report above.
+      - name: Scan the repository (fail on fixable HIGH and CRITICAL, and secrets)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache

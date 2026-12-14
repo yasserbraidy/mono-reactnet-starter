@@ -1,0 +1,79 @@
+# Dependabot version updates (monthly, one pull request per ecosystem and month).
+#
+# - Pull requests target `development`, like every feature pull request.
+# - Minor and patch updates of one ecosystem are grouped into one pull request; a major update
+#   gets its own pull request, so it is reviewed on its own.
+# - Commit messages and titles start with "chore(deps)" (Conventional Commits).
+# - Security updates (Dependabot alerts) open their own pull requests; they are switched on in the
+#   repository settings, not here.
+version: 2
+
+updates:
+  # .NET. The projects live in the five Core.* folders (the repository root only holds
+  # BackendStarter.slnx), so each folder is listed.
+  # unknown (verify): whether Dependabot finds the projects from the .slnx; listing the folders does not depend on it.
+  - package-ecosystem: nuget
+    directories:
+      - /Core.Api
+      - /Core.Application
+      - /Core.Domain
+      - /Core.Infrastructure
+      - /Core.Test
+    target-branch: development
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      nuget-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # React client: Core.Client/package.json and package-lock.json.
+  - package-ecosystem: npm
+    directory: /Core.Client
+    target-branch: development
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Workflow files. GitHub reads .github/workflows when the directory is "/".
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: development
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Base images of the root Dockerfile (the only Dockerfile in the repository).
+  # The images in docker-compose.yml and deploy/staging are not covered: that is the separate
+  # "docker-compose" ecosystem.
+  - package-ecosystem: docker
+    directory: /
+    target-branch: development
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      docker-minor-patch:
+        update-types:
+          - minor
+          - patch

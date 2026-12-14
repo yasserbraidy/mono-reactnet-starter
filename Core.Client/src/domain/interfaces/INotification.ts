@@ -1,9 +1,5 @@
 export type NotificationType =
-    | 'Info'
-    | 'Success'
-    | 'Warning'
-    | 'Error'
-    | 'Announcement'
+    'Info' | 'Success' | 'Warning' | 'Error' | 'Announcement'
 export type NotificationFilter = 'all' | 'unread' | 'archived'
 export type TargetScope = 'All' | 'ByWorkspace' | 'ByUser'
 

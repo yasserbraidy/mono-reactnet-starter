@@ -23,7 +23,7 @@ namespace Core.Infrastructure.FileStorage;
 /// </summary>
 public sealed class CloudflareFileStorageService(
     IAppIntegrationSettingsProvider settingsProvider,
-    ILogger<CloudflareFileStorageService> logger) : IFileStorageService
+    ILogger<CloudflareFileStorageService> logger) : IFileStorageService, IMediaStorage
 {
     private const string IntegrationCode = "cloudflare-storage";
 
@@ -65,6 +65,56 @@ public sealed class CloudflareFileStorageService(
             // Deleting an already-gone object shouldn't fail the caller's flow (matches
             // LocalFileStorageService's File.Exists check-first behavior).
             logger.LogWarning(ex, "CloudflareFileStorageService delete failed for Key={Key} — treating as already removed", key);
+        }
+    }
+
+    // ── IMediaStorage: direct upload with presigned URLs (the API never receives the bytes) ──────────────
+
+    public bool IsAvailable => true;
+
+    public async Task<PresignedUpload> CreatePresignedPutAsync(string objectKey, string contentType, TimeSpan lifetime, CancellationToken cancellationToken = default)
+    {
+        var (client, settings) = await GetClientAsync(cancellationToken);
+        using var _ = client;
+
+        var expires = DateTime.UtcNow.Add(lifetime);
+        var url = client.GetPreSignedURL(new GetPreSignedUrlRequest
+        {
+            BucketName = settings.BucketName,
+            Key = objectKey,
+            Verb = HttpVerb.PUT,
+            Expires = expires,
+            ContentType = contentType,
+        });
+        return new PresignedUpload(url, new Dictionary<string, string> { ["Content-Type"] = contentType }, new DateTimeOffset(expires, TimeSpan.Zero));
+    }
+
+    public async Task<StoredObjectInfo?> HeadAsync(string objectKey, CancellationToken cancellationToken = default)
+    {
+        var (client, settings) = await GetClientAsync(cancellationToken);
+        using var _ = client;
+        try
+        {
+            var meta = await client.GetObjectMetadataAsync(settings.BucketName, objectKey, cancellationToken);
+            return new StoredObjectInfo(meta.ContentLength, meta.Headers.ContentType);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public async Task DeleteObjectAsync(string objectKey, CancellationToken cancellationToken = default)
+    {
+        var (client, settings) = await GetClientAsync(cancellationToken);
+        using var _ = client;
+        try
+        {
+            await client.DeleteObjectAsync(settings.BucketName, objectKey, cancellationToken);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            logger.LogWarning(ex, "CloudflareFileStorageService media delete failed for Key={Key} - treating as already removed", objectKey);
         }
     }
 

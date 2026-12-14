@@ -1,69 +1,198 @@
 # =============================================================================
 # Continuous Integration: Docker images
 #
-# Builds both targets of the root Dockerfile (the app image with the React client inside, and the EF
-# migrator) on every push or pull request that touches what goes into them, and checks that the compose
-# file is valid. Nothing is pushed. Layers are cached in the GitHub Actions cache (type=gha); both builds
+# Reusable: called by ci.yml and main.yml. Builds both targets of the root Dockerfile (the app
+# image with the React client inside, and the EF migrator) and checks that the compose file is
+# valid. With publish=true both images are pushed to GitHub Container Registry, tagged
+# tree-<git tree hash>. Layers are cached in the GitHub Actions cache (type=gha); both builds
 # share one scope, so the migrator reuses the app's restore and publish layers.
+#
+# Why the TREE hash and not the commit hash: promotions use merge commits, so the commit hash
+# changes on every branch, while the tree (the file contents) stays the same. main.yml uses it
+# to find the image that stage already built and tested.
+#
+# No "permissions" block on purpose: a called workflow uses the permissions of the calling
+# job, which grants packages: write only when it publishes.
+#
+# Both images are scanned with Trivy: the job fails on HIGH and CRITICAL vulnerabilities that
+# have a fix (see .trivyignore for accepted findings); all other findings are shown as a
+# warning in the job summary.
 # =============================================================================
 name: CI Docker
 
 on:
-  push:
-    branches: [main, stage, development]
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'docker-compose.yml'
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Client/**'
-      - '.github/workflows/ci-docker.yml'
-  pull_request:
-    branches: [main, stage, development]
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'docker-compose.yml'
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Client/**'
-      - '.github/workflows/ci-docker.yml'
-
-# Least privilege: these jobs only read the repository.
-permissions:
-  contents: read
+  workflow_call:
+    inputs:
+      publish:
+        description: Push the images to GitHub Container Registry
+        type: boolean
+        required: true
+      extra-tag:
+        description: A second tag to push next to tree-<hash>
+        type: string
+        default: ''
 
 jobs:
   build-images:
     name: Build the app and migrator images
     runs-on: ubuntu-latest
+    env:
+      IMAGE_APP: ghcr.io/${{ github.repository }}
+      IMAGE_MIGRATOR: ghcr.io/${{ github.repository }}-migrator
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - name: Build the app image
-        uses: docker/build-push-action@v6
+      - name: Work out the image tags
+        id: tags
+        shell: bash
+        env:
+          EXTRA_TAG: ${{ inputs.extra-tag }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "Git tree hash: $tree"
+          for pair in "app=$IMAGE_APP" "migrator=$IMAGE_MIGRATOR"; do
+            {
+              echo "${pair%%=*}<<END"
+              echo "${pair#*=}:tree-$tree"
+              if [ -n "$EXTRA_TAG" ]; then echo "${pair#*=}:$EXTRA_TAG"; fi
+              echo "END"
+            } >> "$GITHUB_OUTPUT"
+          done
+
+      # -----------------------------------------------------------------------
+      # Security scan (Trivy), after the compose check.
+      # Both images are built once into the local Docker daemon and scanned. The build steps
+      # further down use the same layers (same builder, same cache scope), so nothing is built
+      # twice. They write the layer cache, which the scan builds only read.
+      # -----------------------------------------------------------------------
+      - name: Build the app image for the scan
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: runtime
+          load: true
           push: false
+          tags: scan:app
+          cache-from: type=gha,scope=mono-reactnet
+
+      - name: Build the migrator image for the scan
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: migrator
+          load: true
+          push: false
+          tags: scan:migrator
+          cache-from: type=gha,scope=mono-reactnet
+
+      # Report: every severity, never fails. The result goes to the job summary below.
+      # The vulnerability database is cached by the action (one cache entry per day) and kept
+      # outside the workspace, so it never reaches a Docker build context.
+      - name: Scan the app image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:app
+          scanners: vuln
+          format: table
+          output: ${{ runner.temp }}/trivy-app.txt
+          exit-code: '0'
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Scan the migrator image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:migrator
+          scanners: vuln
+          format: table
+          output: ${{ runner.temp }}/trivy-migrator.txt
+          exit-code: '0'
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Show the scan report in the job summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          for name in app migrator; do
+            file="$RUNNER_TEMP/trivy-$name.txt"
+            [ -f "$file" ] || continue
+            found=$(grep -Eo 'Total: [0-9]+' "$file" | awk '{sum += $2} END {print sum + 0}')
+            {
+              echo "### Trivy: $name image ($found finding(s), all severities)"
+              echo '<details><summary>Report</summary>'
+              echo
+              echo '```'
+              cat "$file"
+              echo '```'
+              echo '</details>'
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$found" -gt 0 ]; then
+              echo "::warning title=Trivy::The $name image has $found finding(s). The build fails only for HIGH and CRITICAL findings that have a fix; see the job summary."
+            fi
+          done
+
+      # Gate: HIGH and CRITICAL only, and only when a fixed version exists (ignore-unfixed).
+      - name: Scan the app image (fail on fixable HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:app
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Scan the migrator image (fail on fixable HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:migrator
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Log in to GitHub Container Registry
+        if: ${{ inputs.publish }}
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the app image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          push: ${{ inputs.publish }}
+          tags: ${{ steps.tags.outputs.app }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=mono-reactnet
           cache-to: type=gha,scope=mono-reactnet,mode=max,ignore-error=true
 
       - name: Build the migrator image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: migrator
-          push: false
+          push: ${{ inputs.publish }}
+          tags: ${{ steps.tags.outputs.migrator }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=mono-reactnet
           cache-to: type=gha,scope=mono-reactnet,mode=max,ignore-error=true
 
@@ -71,5 +200,6 @@ jobs:
         run: docker compose config -q
         env:
           POSTGRES_PASSWORD: ci
+          REDIS_PASSWORD: ci
           JWT_KEY: ci-only-key-not-used-for-anything-at-all
           SEED_ADMIN_PASSWORD: ci

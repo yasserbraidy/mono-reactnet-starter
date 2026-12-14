@@ -31,9 +31,11 @@ npm run prettier                  # format check (CI runs it); `npm run prettier
 npx eslint <changed files>        # or: npm run lint, for the whole repo
 ```
 
-CI (`.github/workflows/ci-client.yml`, Node 20, runs only when `Core.Client/**` changed) executes
-`npm ci`, `npm run prettier`, `npm run lint` and `npm run build`. It does **not** run
-`tsc --noEmit`, so the local type check above is still required.
+CI has two client levels (Node 20 in both). A pull request into `development` runs
+`.github/workflows/check-development-client.yml` (only when `Core.Client/**` changed): `npm ci` and
+`npm run lint`. A pull request into `stage` or a push to `stage` runs `ci.yml`, which calls
+`.github/workflows/ci-client.yml`: `npm ci`, `npm run prettier`, `npm run lint` and `npm run build`.
+Neither runs `tsc --noEmit`, so the local type check above is still required.
 
 Report each as PASS/FAIL. Surface a `tsc` failure prominently — `npm run build` can pass while
 `tsc` fails.

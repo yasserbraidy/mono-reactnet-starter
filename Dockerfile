@@ -82,7 +82,8 @@ RUN dotnet ef migrations bundle \
     --force
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS migrator
-RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+# Pick up Ubuntu security fixes published after the base image was built (Trivy fails the image on fixable HIGH/CRITICAL).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=migrations-build /app/efbundle .
 # appsettings.json is read only for the design-time host; the connection string
@@ -94,6 +95,9 @@ ENTRYPOINT ["./efbundle"]
 # Stage 3: runtime (lean ASP.NET Core image, ~250 MB, no SDK and no Node)
 # =============================================================================
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+
+# Same reason as the migrator stage: apply security updates newer than the base image.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 # Non-root user: if the app is compromised, the attacker does not get root in the container.
 # The aspnet:11.0 base image is Ubuntu-based and has no addgroup/adduser wrappers,

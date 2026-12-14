@@ -1,0 +1,16 @@
+# Platform admin or workspace admin. Returns { isManaged, domains }. 403 Workspace.NotAdmin; 404 Workspace.NotFound.
+meta {
+  name: Get Allowed Domains
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/allowed-domains
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,0 +1,17 @@
+# Requires: platform admin (checked in handler). The templates published in the Resend account (picker for the test panel).
+# A bad or sending-only key returns an error text in the result, not a failure.
+meta {
+  name: List Resend Templates
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/integrations/{{integrationId}}/resend-templates
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

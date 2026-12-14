@@ -29,6 +29,8 @@
     <PackageReference Include="StackExchange.Redis" Version="3.4.35" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.0.1" />
+    <!-- Pinned above the transitive 10.0.2 from Microsoft.IdentityModel.Tokens (GHSA-jhxf-6qff-p2jg, fixed in 11.0.1). Remove once the JWT packages require a fixed version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <!-- ASP.NET Core shared framework instead of the legacy 2.3.0 Http packages (their transitive WebUtilities 2.3.0 has GHSA-6527-9fp8-r4x6). -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="SkiaSharp" Version="4.154.0" />

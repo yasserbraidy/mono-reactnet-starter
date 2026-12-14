@@ -1,0 +1,86 @@
+# =============================================================================
+# CodeQL code scanning (static analysis of our own code)
+#
+# - C# (.NET backend): manual build. CodeQL watches a real "dotnet build" of the solution,
+#   which needs the .NET 11 SDK from setup-dotnet; the "none" mode would have to restore with
+#   whatever SDK the runner has. unknown (verify): whether "none" works with .NET 11, so the
+#   known-good manual build is used.
+# - JavaScript/TypeScript (React client): build mode "none", no build needed.
+#
+# Policy (same as the other checks, see CLAUDE.md "What CI runs"):
+#   - Pull request into stage: the scan runs (no path filter, so it is always there).
+#   - Weekly schedule and manual run: scan the default branch.
+#   - Nothing runs on push to development.
+# Results appear under Security > Code scanning. This workflow is not a required check.
+# =============================================================================
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [stage]
+  schedule:
+    # Every Tuesday at 04:30 UTC (the dependency scan, security.yml, runs on Mondays).
+    - cron: '30 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the older scan; scheduled and manual runs finish.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Least privilege: read the code, upload the results.
+    # unknown (verify): a private repository may also need "actions: read" for the upload.
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # The backend needs the SDK and the package cache for its manual build (same as ci-backend.yml).
+      - name: Setup .NET
+        if: ${{ matrix.language == 'csharp' }}
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Cache NuGet packages
+        if: ${{ matrix.language == 'csharp' }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Never npm here: dotnet build does not start the client build (CLAUDE.md, "Commands").
+      - name: Build the backend
+        if: ${{ matrix.language == 'csharp' }}
+        run: dotnet build BackendStarter.slnx -c Release
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
