@@ -1,10 +1,18 @@
 # =============================================================================
 # Continuous Integration: Docker images
 #
-# Reusable: called by ci.yml. Builds both targets of the root Dockerfile (the app image
-# with the React client inside, and the EF migrator) and checks that the compose file is
-# valid. Nothing is pushed. Layers are cached in the GitHub Actions cache (type=gha);
-# both builds share one scope, so the migrator reuses the app's restore and publish layers.
+# Reusable: called by ci.yml and main.yml. Builds both targets of the root Dockerfile (the app
+# image with the React client inside, and the EF migrator) and checks that the compose file is
+# valid. With publish=true both images are pushed to GitHub Container Registry, tagged
+# tree-<git tree hash>. Layers are cached in the GitHub Actions cache (type=gha); both builds
+# share one scope, so the migrator reuses the app's restore and publish layers.
+#
+# Why the TREE hash and not the commit hash: promotions use merge commits, so the commit hash
+# changes on every branch, while the tree (the file contents) stays the same. main.yml uses it
+# to find the image that stage already built and tested.
+#
+# No "permissions" block on purpose: a called workflow uses the permissions of the calling
+# job, which grants packages: write only when it publishes.
 #
 # Both images are scanned with Trivy: the job fails on HIGH and CRITICAL vulnerabilities that
 # have a fix (see .trivyignore for accepted findings); all other findings are shown as a
@@ -14,21 +22,46 @@ name: CI Docker
 
 on:
   workflow_call:
-
-# Least privilege: these jobs only read the repository.
-permissions:
-  contents: read
+    inputs:
+      publish:
+        description: Push the images to GitHub Container Registry
+        type: boolean
+        required: true
+      extra-tag:
+        description: A second tag to push next to tree-<hash>
+        type: string
+        default: ''
 
 jobs:
   build-images:
     name: Build the app and migrator images
     runs-on: ubuntu-latest
+    env:
+      IMAGE_APP: ghcr.io/${{ github.repository }}
+      IMAGE_MIGRATOR: ghcr.io/${{ github.repository }}-migrator
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Work out the image tags
+        id: tags
+        shell: bash
+        env:
+          EXTRA_TAG: ${{ inputs.extra-tag }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "Git tree hash: $tree"
+          for pair in "app=$IMAGE_APP" "migrator=$IMAGE_MIGRATOR"; do
+            {
+              echo "${pair%%=*}<<END"
+              echo "${pair#*=}:tree-$tree"
+              if [ -n "$EXTRA_TAG" ]; then echo "${pair#*=}:$EXTRA_TAG"; fi
+              echo "END"
+            } >> "$GITHUB_OUTPUT"
+          done
 
       # -----------------------------------------------------------------------
       # Security scan (Trivy), after the compose check.
@@ -133,12 +166,22 @@ jobs:
           trivyignores: .trivyignore
           cache-dir: ${{ runner.temp }}/trivy-cache
 
+      - name: Log in to GitHub Container Registry
+        if: ${{ inputs.publish }}
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build the app image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: runtime
-          push: false
+          push: ${{ inputs.publish }}
+          tags: ${{ steps.tags.outputs.app }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=mono-reactnet
           cache-to: type=gha,scope=mono-reactnet,mode=max,ignore-error=true
 
@@ -147,7 +190,9 @@ jobs:
         with:
           context: .
           target: migrator
-          push: false
+          push: ${{ inputs.publish }}
+          tags: ${{ steps.tags.outputs.migrator }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=mono-reactnet
           cache-to: type=gha,scope=mono-reactnet,mode=max,ignore-error=true
 
