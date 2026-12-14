@@ -54,6 +54,20 @@ Status codes: 422 validation · 404 not found · 409 conflict · 401 unauthentic
 4. `POST /auth/refresh` (cookie) → a new access token **and a new cookie** (rotate-on-use).
 5. `POST /auth/logout` revokes the session and clears the cookie.
 
+### Native clients (`X-Client: native`)
+
+A mobile or desktop app has no cookie jar to rely on. Send the header `X-Client: native` and no `Origin`:
+
+- `POST /auth/login`, `/auth/mfa/verify`, `/auth/external/google`, `/auth/refresh`, `/auth/switch-workspace`
+  and `/platform/sessions/revoke-all` answer with `refreshToken` in the body next to `accessToken`, and set
+  no cookie.
+- `POST /auth/refresh`, `/auth/switch-workspace` and `/auth/logout` take `{ "refreshToken": "..." }` in the
+  body. A cookie is ignored.
+
+A request that carries `Origin` is always treated as a browser, whatever the header says, so page script can
+never get the refresh token. Rotation, reuse detection, lockout and MFA are the same in both modes, so the
+rule below applies here too. Keep the token in the platform's secure storage (Keychain, Keystore).
+
 ### Required: one shared in-flight refresh
 
 Refresh is rotate-on-use, and **reusing an already-used refresh token is treated as theft: every
