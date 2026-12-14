@@ -175,6 +175,8 @@ docker compose up --build                 # db, then the migrator (applies the m
 | `check-development-backend.yml`, `check-development-client.yml` | pull request into `development`, only when their own paths change | backend build, client lint. No tests |
 | `ci.yml` | pull request into `stage`, push to `stage` | full CI: `ci-backend.yml`, `ci-client.yml`, `ci-quickstart.yml`, `ci-docker.yml` |
 | `codeql.yml` | pull request into `stage`, every Tuesday, by hand | static analysis of C# and JavaScript/TypeScript |
+| `pr-size.yml` | pull request into `development`, `stage` or `main` | warns over 400 changed lines, fails over 1000 (label `size-exception` allows it) |
+| `promotion-guard.yml` | pull request into `stage` or `main` | fails unless the head is `development` (into `stage`) or `stage` (into `main`) |
 | `security.yml` | every Monday and by hand | vulnerable NuGet packages, Trivy scan of the repository files |
 | `deploy-staging.yml` | by hand only | disabled |
 
