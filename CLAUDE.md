@@ -47,6 +47,9 @@ Ports differ from the guides too: API https 7125 and http 5121 (guides: 7025, 51
 - PR into `development`: backend build and client lint, each only when that part changed. No tests.
 - PR into `stage` and push to `stage`: full CI (`ci.yml`: backend tests, client build, quick start, Docker build).
 - Nothing runs on push to `development` or `main`. No images are published.
+- Security: CodeQL on PRs into `stage` and weekly; Trivy on both images in `ci-docker.yml` and on the repository
+  files in `security.yml`; Dependabot monthly. Accepted findings go in `.trivyignore` with a reason and an expiry date.
+  Third-party actions are pinned to a commit SHA with the version in a comment.
 
 ## Serving the client (published app)
 
