@@ -166,7 +166,18 @@ docker compose up --build                 # db, then the migrator (applies the m
   changed `index-BA6kUbBu.css` into `index-CHdf7aYE.css`. After any change, build the client from a clean
   checkout and from the image and compare the hash-named files (they must match).
 - CI (`ci-docker.yml`) builds both targets with the GitHub Actions layer cache (`type=gha`) and validates the
-  compose file.
+  compose file. It publishes nothing.
+
+## CI
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `check-development-backend.yml`, `check-development-client.yml` | pull request into `development`, only when their own paths change | backend build, client lint. No tests |
+| `ci.yml` | pull request into `stage`, push to `stage` | full CI: `ci-backend.yml`, `ci-client.yml`, `ci-quickstart.yml`, `ci-docker.yml` |
+| `security.yml` | every Monday and by hand | dependency scan |
+| `deploy-staging.yml` | by hand only | disabled |
+
+Nothing runs on a push to `development` or `main`, so run the commands below before opening a pull request.
 
 ## Verify
 

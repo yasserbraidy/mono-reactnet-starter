@@ -42,6 +42,12 @@ Ports differ from the guides too: API https 7125 and http 5121 (guides: 7025, 51
 - `dotnet test` and `dotnet ef` must never need or start npm.
 - `.dockerignore`: never exclude `Core.Client/docs/` or `Core.Client/.claude/` (Tailwind scans them; the CSS changes). Re-check the CSS hash after any change (see README, Docker).
 
+## What CI runs
+
+- PR into `development`: backend build and client lint, each only when that part changed. No tests.
+- PR into `stage` and push to `stage`: full CI (`ci.yml`: backend tests, client build, quick start, Docker build).
+- Nothing runs on push to `development` or `main`. No images are published.
+
 ## Serving the client (published app)
 
 `dotnet publish Core.Api` builds `Core.Client` and puts it in `wwwroot`. `Core.Api/Spa/SpaHosting.cs` then serves it:

@@ -1,0 +1,39 @@
+# =============================================================================
+# Full CI: backend build and tests, client lint and build, quick start, Docker build.
+#
+# Runs on pull requests into stage and on every push to stage. No path filters.
+# Pull requests into development get the cheap checks only (check-development-*.yml),
+# and nothing runs on push to development. main only receives stage through a merge
+# commit, so it has the tree that was tested here.
+# =============================================================================
+name: CI
+
+on:
+  push:
+    branches: [stage]
+  pull_request:
+    branches: [stage]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    uses: ./.github/workflows/ci-backend.yml
+
+  client:
+    name: Client
+    uses: ./.github/workflows/ci-client.yml
+
+  quickstart:
+    name: Quick start
+    uses: ./.github/workflows/ci-quickstart.yml
+
+  docker:
+    name: Docker build
+    uses: ./.github/workflows/ci-docker.yml
