@@ -1,0 +1,65 @@
+# =============================================================================
+# Pull request size check
+#
+# Counts added plus deleted lines, ignoring generated files.
+# Over 400: warning. Over 1000: failure, unless the pull request has the label
+# "size-exception". Promotion pull requests (development -> stage, stage -> main)
+# are skipped. It is not a required check.
+# =============================================================================
+name: PR size
+
+on:
+  pull_request:
+    branches: [development, stage, main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+# Least privilege: this job only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    name: Pull request size
+    # Skip promotions between long-lived branches of this repository (never a fork's).
+    if: >-
+      ${{ !(github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.head_ref == 'development' && github.base_ref == 'stage') ||
+      (github.head_ref == 'stage' && github.base_ref == 'main'))) }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the number of changed lines
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HAS_EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'size-exception') }}
+        run: |
+          # Binary files are reported as "-" and are not counted.
+          lines=$(git diff --numstat "$BASE_SHA...$HEAD_SHA" -- . \
+            ':(exclude,glob)Core.Infrastructure/Persistence/Migrations/*.Designer.cs' \
+            ':(exclude)Core.Infrastructure/Persistence/Migrations/CoreDbContextModelSnapshot.cs' \
+            ':(exclude,glob)**/package-lock.json' \
+            | awk '$1 != "-" { total += $1 + $2 } END { print total + 0 }')
+
+          echo "Changed lines (generated files ignored): $lines" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ "$lines" -gt 1000 ]; then
+            if [ "$HAS_EXCEPTION" = "true" ]; then
+              echo "::warning::$lines changed lines, over 1000. Allowed by the size-exception label."
+            else
+              echo "::error::$lines changed lines, over 1000. Split the pull request by concern."
+              exit 1
+            fi
+          elif [ "$lines" -gt 400 ]; then
+            echo "::warning::$lines changed lines, over 400. Say in the description why it cannot be split."
+          fi

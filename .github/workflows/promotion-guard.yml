@@ -1,0 +1,46 @@
+# =============================================================================
+# Promotion guard
+#
+# Into main the head branch must be stage; into stage it must be development; both
+# from this repository, never a fork. Pull requests into development are not checked.
+#
+# This only makes a wrong pull request fail visibly. Blocking the merge needs a
+# branch rule that requires this check (repository admin).
+# =============================================================================
+name: Promotion guard
+
+on:
+  pull_request:
+    branches: [stage, main]
+    types: [opened, reopened, synchronize, edited]
+
+# Needs no repository access at all.
+permissions: {}
+
+concurrency:
+  group: promotion-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Allowed head branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the head branch
+        shell: bash
+        # Branch names reach the script through variables, never pasted into it.
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          case "$BASE" in
+            main) allowed=stage ;;
+            stage) allowed=development ;;
+            *) echo "::error::Unexpected base branch '$BASE'."; exit 1 ;;
+          esac
+          if [ "$SAME_REPO" != true ] || [ "$HEAD" != "$allowed" ]; then
+            echo "::error::A pull request into $BASE must come from the '$allowed' branch of this repository, not from '$HEAD'. Feature branches go into development only."
+            exit 1
+          fi
+          echo "OK: $HEAD -> $BASE."
