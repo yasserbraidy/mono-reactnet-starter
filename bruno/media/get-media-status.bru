@@ -1,0 +1,16 @@
+# Owner only: another member's or another workspace's id is 404 Media.NotFound. Statuses: Pending, Uploaded, Processing, Ready, Failed (only Pending, Uploaded and Failed are set today).
+meta {
+  name: Get Media Status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/media/{{mediaId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -106,6 +106,10 @@
     {
       "key": "apiKey",
       "value": ""
+    },
+    {
+      "key": "mediaId",
+      "value": ""
     }
   ],
   "item": [
@@ -5984,6 +5988,89 @@
                 "api",
                 "v1",
                 "activity"
+              ],
+              "query": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "item": [
+        {
+          "name": "Get Media Status",
+          "description": "Owner only: another member's or another gym's id is 404 Media.NotFound. Statuses: Pending, Uploaded, Processing, Ready, Failed (only Pending, Uploaded and Failed are set today).",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/{{mediaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "{{mediaId}}"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Create Media Upload",
+          "description": "Starts a direct image upload to R2: PUT the file to uploadUrl with exactly the returned headers, then call Mark Media Uploaded. Store the returned id as {{mediaId}}. kind 1 = Image (video is not available). mimeType image/jpeg, image/png or image/webp; at most 5 MB, 1080 x 1440. 409 Media.StorageNotConfigured unless FileStorage:Provider is Cloudflare; 422 Media.KindNotSupported.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": 1,\n  \"mimeType\": \"image/webp\",\n  \"sizeBytes\": 204800,\n  \"width\": 1080,\n  \"height\": 1440\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "uploads"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Mark Media Uploaded",
+          "description": "Owner only. Checks the stored object (size and type must match what was declared). 409 Media.NotUploaded; 422 Media.Rejected (the asset becomes Failed and the object is deleted).",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/{{mediaId}}/uploaded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "{{mediaId}}",
+                "uploaded"
               ],
               "query": []
             }

@@ -2116,6 +2116,14 @@ docker run --rm backend-starter-migrator --connection "Host=…;Database=…;Use
 
 ---
 
+## Media uploads
+
+`POST /api/v1/media/uploads` returns a presigned R2 `PUT`; after uploading, the client calls
+`POST /api/v1/media/{id}/uploaded`. Images only, and only with `FileStorage:Provider=Cloudflare`. The content is not
+processed or inspected. Full rules and limits: [`CLAUDE.md`](CLAUDE.md) → "Media uploads".
+
+---
+
 ## Domain event outbox
 
 A command handler adds an `OutboxEvent` in the same `SaveChanges` as its change; the per-minute job
