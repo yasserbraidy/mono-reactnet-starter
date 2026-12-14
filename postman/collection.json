@@ -6000,7 +6000,7 @@
       "item": [
         {
           "name": "Get Media Status",
-          "description": "Owner only: another member's or another gym's id is 404 Media.NotFound. Statuses: Pending, Uploaded, Processing, Ready, Failed (only Pending, Uploaded and Failed are set today).",
+          "description": "Owner only: another member's or another workspace's id is 404 Media.NotFound. Statuses: Pending, Uploaded, Processing, Ready, Failed (only Pending, Uploaded and Failed are set today).",
           "request": {
             "method": "GET",
             "header": [],
