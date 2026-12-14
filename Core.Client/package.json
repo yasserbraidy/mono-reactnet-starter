@@ -33,7 +33,7 @@
     "@visx/pattern": "^3.13.0-alpha.0",
     "classnames": "^2.5.1",
     "dayjs": "^1.11.23",
-    "firebase": "^11.10.0",
+    "firebase": "^13.5.0",
     "framer-motion": "12.23.12",
     "gantt-task-react": "^0.3.9",
     "js-cookie": "^3.0.5",
