@@ -80,6 +80,18 @@ public sealed class JobDefinitionConfiguration : IEntityTypeConfiguration<JobDef
                 IsEnabled = true,
                 LogRetentionDays = 30,
                 MaxLogLinesPerRun = 5000
+            },
+            new JobDefinition
+            {
+                Id = JobDefinition.DomainOutboxDispatchId,
+                Key = "DomainOutboxDispatch",
+                Name = "Domain outbox dispatch",
+                Description = "Run due domain events through their registered handlers, retry failures with backoff, dead-letter exhausted ones and purge old processed events",
+                CronExpression = "* * * * *",
+                TimeZoneId = "UTC",
+                IsEnabled = true,
+                LogRetentionDays = 30,
+                MaxLogLinesPerRun = 5000
             });
     }
 }

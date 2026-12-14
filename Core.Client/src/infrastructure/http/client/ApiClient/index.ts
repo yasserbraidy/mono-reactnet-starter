@@ -223,8 +223,7 @@ export class Api implements ApiClient {
         if (typeof body === 'object' && body !== null) {
             const b = body as Record<string, unknown>
             return (b['message'] ?? b['title'] ?? b['error']) as
-                | string
-                | undefined
+                string | undefined
         }
         return undefined
     }

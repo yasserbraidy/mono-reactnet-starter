@@ -1,10 +1,11 @@
 # =============================================================================
-# Full CI: backend build and tests, client lint and build, quick start, Docker build.
+# Full CI for stage: backend build and tests, client lint and build, quick start, Docker build.
 #
-# Runs on pull requests into stage and on every push to stage. No path filters.
+# Pull requests into stage build the images without publishing. A push to stage publishes
+# them, and only after the other three jobs passed, so a published image means a tested
+# tree. No path filters: every tree on stage needs an image.
 # Pull requests into development get the cheap checks only (check-development-*.yml),
-# and nothing runs on push to development. main only receives stage through a merge
-# commit, so it has the tree that was tested here.
+# and nothing runs on push to development.
 # =============================================================================
 name: CI
 
@@ -34,6 +35,20 @@ jobs:
     name: Quick start
     uses: ./.github/workflows/ci-quickstart.yml
 
-  docker:
+  docker-build:
     name: Docker build
+    if: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/ci-docker.yml
+    with:
+      publish: false
+
+  docker-publish:
+    name: Docker publish
+    if: ${{ github.event_name == 'push' }}
+    needs: [backend, client, quickstart]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci-docker.yml
+    with:
+      publish: true

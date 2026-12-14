@@ -147,8 +147,7 @@ const RoleFormModal = ({
                             invalid={Boolean(errors.permissionNames)}
                             errorMessage={
                                 errors.permissionNames?.message as
-                                    | string
-                                    | undefined
+                                    string | undefined
                             }
                         >
                             <Controller

@@ -129,7 +129,7 @@ Turns an already-pushed `vX.Y.Z` tag into a GitHub Release with categorized note
 **Publishing a release does not deploy anything here.** `.github/workflows/` holds `ci.yml` (pull request
 into and push to `stage`, calling the reusable `ci-backend.yml`, `ci-client.yml`, `ci-docker.yml` and
 `ci-quickstart.yml`), `check-development-backend.yml` and `check-development-client.yml` (pull request
-into `development`), `security.yml` and `deploy-staging.yml`; the
+into `development`), `main.yml` (push to `main`, retags the published images), `security.yml` and `deploy-staging.yml`; the
 last one is `workflow_dispatch` only and inert unless the owner enables it, and none triggers on
 `release: published`. Re-check `.github/workflows/` before assuming this still holds: if a workflow
 is ever triggered by `release: types: [published]`, B4 *is* a deploy trigger, must never be run

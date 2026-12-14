@@ -1,4 +1,4 @@
-# One app (API + React client) and PostgreSQL, built from the root Dockerfile.
+# One app (API + React client), PostgreSQL and Redis, built from the root Dockerfile.
 #
 #   cp .env.example .env     # then fill in the secrets (the file is git-ignored)
 #   docker compose up --build
@@ -32,6 +32,12 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Cache only: no persistence, bounded memory, password-protected, not published to the host.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
+
   migrator:
     build:
       context: .
@@ -59,6 +65,8 @@ services:
         condition: service_healthy
       migrator:
         condition: service_completed_successfully
+      redis:
+        condition: service_started
     # ASP.NET Core maps a double underscore (__) to the colon (:) of appsettings keys.
     environment:
       ConnectionStrings__CoreDb: Host=db;Port=5432;Database=mono-reactnet-db;Username=postgres;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -77,6 +85,8 @@ services:
       FileStorage__Local__BasePath: wwwroot/uploads/avatars
       FileStorage__Local__BaseUrl: /uploads/avatars
       Swagger__Enabled: ${SWAGGER_ENABLED:-false}
+      # Cache for permission names and feature switches. If Redis is down the API reads PostgreSQL.
+      Redis__ConnectionString: redis:6379,password=${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     restart: unless-stopped
 
 volumes:

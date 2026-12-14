@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Core.Api.Common;
 using Core.Api.Common.Mapping;
 using Core.Application.Common;
 using Core.Application.Features.Auth.Commands.CancelMfaReset;
@@ -64,9 +65,7 @@ public sealed class AuthController : ControllerBase
                     result.Value.PreferredChannel!.Value)));
         }
 
-        SetRefreshTokenCookie(result.Value!.RefreshToken);
-        return this.ToActionResult(Result<AccessTokenResponse>.Success(
-            new AccessTokenResponse(result.Value!.AccessToken, result.Value!.MustChangeCredentials, result.Value!.MustChangePassword)));
+        return TokenResult(result.Value!);
     }
 
     /// <summary>
@@ -93,9 +92,7 @@ public sealed class AuthController : ControllerBase
                     result.Value.PreferredChannel!.Value)));
         }
 
-        SetRefreshTokenCookie(result.Value!.RefreshToken);
-        return this.ToActionResult(Result<AccessTokenResponse>.Success(
-            new AccessTokenResponse(result.Value!.AccessToken, result.Value!.MustChangeCredentials, result.Value!.MustChangePassword)));
+        return TokenResult(result.Value!);
     }
 
     /// <summary>
@@ -147,16 +144,19 @@ public sealed class AuthController : ControllerBase
             return this.ToActionResult(result);
         }
 
-        SetRefreshTokenCookie(result.Value!.RefreshToken);
-        return this.ToActionResult(Result<AccessTokenResponse>.Success(
-            new AccessTokenResponse(result.Value!.AccessToken, result.Value!.MustChangeCredentials, result.Value!.MustChangePassword)));
+        return TokenResult(result.Value!);
     }
 
+    /// <summary>
+    /// Rotates the refresh token. Web: the HttpOnly cookie (or, without a cookie, the body) holds it and the new one is
+    /// set as a cookie. Native (<c>X-Client: native</c>, see <see cref="NativeClientMode"/>): the token is read from the
+    /// body only, never from a cookie, and the new one is returned in the body with no cookie.
+    /// </summary>
     [HttpPost("refresh")]
     [EnableRateLimiting("auth")]
     public async Task<IActionResult> Refresh(RefreshCommand command, CancellationToken cancellationToken)
     {
-        var token = GetRefreshTokenFromCookie() ?? command.RefreshToken;
+        var token = ReadRefreshToken(command.RefreshToken);
 
         var result = await _mediator.Send(new RefreshCommand(token), cancellationToken);
         if (!result.IsSuccess)
@@ -164,9 +164,7 @@ public sealed class AuthController : ControllerBase
             return this.ToActionResult(result);
         }
 
-        SetRefreshTokenCookie(result.Value!.RefreshToken);
-        return this.ToActionResult(Result<AccessTokenResponse>.Success(
-            new AccessTokenResponse(result.Value!.AccessToken, result.Value!.MustChangeCredentials, result.Value!.MustChangePassword)));
+        return TokenResult(result.Value!);
     }
 
     /// <summary>Phase 19 workspace switching — verifies membership via the refresh-token cookie
@@ -175,7 +173,7 @@ public sealed class AuthController : ControllerBase
     [EnableRateLimiting("auth")]
     public async Task<IActionResult> SwitchWorkspace(SwitchWorkspaceCommand command, CancellationToken cancellationToken)
     {
-        var token = GetRefreshTokenFromCookie() ?? command.RefreshToken;
+        var token = ReadRefreshToken(command.RefreshToken);
 
         var result = await _mediator.Send(command with { RefreshToken = token }, cancellationToken);
         if (!result.IsSuccess)
@@ -183,9 +181,7 @@ public sealed class AuthController : ControllerBase
             return this.ToActionResult(result);
         }
 
-        SetRefreshTokenCookie(result.Value!.RefreshToken);
-        return this.ToActionResult(Result<AccessTokenResponse>.Success(
-            new AccessTokenResponse(result.Value!.AccessToken, result.Value!.MustChangeCredentials, result.Value!.MustChangePassword)));
+        return TokenResult(result.Value!);
     }
 
     /// <summary>Every workspace the signed-in identity belongs to — populates the workspace switcher.</summary>
@@ -229,15 +225,43 @@ public sealed class AuthController : ControllerBase
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(LogoutCommand command, CancellationToken cancellationToken)
     {
-        var token = GetRefreshTokenFromCookie() ?? command.RefreshToken;
+        var token = ReadRefreshToken(command.RefreshToken);
 
         var result = await _mediator.Send(new LogoutCommand(token), cancellationToken);
-        if (result.IsSuccess)
+        if (result.IsSuccess && !IsNativeClient)
         {
             ClearRefreshTokenCookie();
         }
 
         return this.ToActionResult(result);
+    }
+
+    /// <summary>True for a native client (see <see cref="NativeClientMode"/>): no cookies, refresh token in the body.</summary>
+    private bool IsNativeClient => NativeClientMode.IsRequested(Request);
+
+    /// <summary>
+    /// The refresh token of this request. Native: the body only (the cookie is never read, so a script that cannot read
+    /// its HttpOnly cookie cannot make the server hand it over). Web, unchanged: the cookie first, else the body.
+    /// </summary>
+    private string? ReadRefreshToken(string? bodyToken)
+        => IsNativeClient ? bodyToken : GetRefreshTokenFromCookie() ?? bodyToken;
+
+    /// <summary>
+    /// The success answer of every call that issues a session. Web: refresh token as an HttpOnly cookie, never in the
+    /// body (<see cref="AccessTokenResponse"/>). Native: the refresh token in the body, no cookie
+    /// (<see cref="NativeAccessTokenResponse"/>). A separate record keeps the web body identical to what it always was.
+    /// </summary>
+    private IActionResult TokenResult(AuthTokenResponse tokens)
+    {
+        if (IsNativeClient)
+        {
+            return this.ToActionResult(Result<NativeAccessTokenResponse>.Success(
+                new NativeAccessTokenResponse(tokens.AccessToken, tokens.RefreshToken, tokens.MustChangeCredentials, tokens.MustChangePassword)));
+        }
+
+        SetRefreshTokenCookie(tokens.RefreshToken);
+        return this.ToActionResult(Result<AccessTokenResponse>.Success(
+            new AccessTokenResponse(tokens.AccessToken, tokens.MustChangeCredentials, tokens.MustChangePassword)));
     }
 
     private string? GetRefreshTokenFromCookie()
@@ -275,6 +299,11 @@ public sealed class AuthController : ControllerBase
     /// reset user in a Managed organisation, or the organisation's required-since date). Enforcement
     /// is always server-side: 403 <c>Auth.PasswordChangeRequired</c>.</param>
     public sealed record AccessTokenResponse(string AccessToken, bool MustChangeCredentials, bool MustChangePassword = false);
+    /// <summary>
+    /// The answer for a native client (<c>X-Client: native</c>): the same fields as <see cref="AccessTokenResponse"/> plus the
+    /// refresh token, which a native app stores itself because it has no cookie. Never returned to a web client.
+    /// </summary>
+    public sealed record NativeAccessTokenResponse(string AccessToken, string RefreshToken, bool MustChangeCredentials, bool MustChangePassword = false);
     public sealed record MfaChallengeResponse(
         string MfaChallengeToken,
         IReadOnlyList<MfaChannel> AvailableChannels,

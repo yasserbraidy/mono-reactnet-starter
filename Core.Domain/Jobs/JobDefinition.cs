@@ -19,6 +19,9 @@ public sealed class JobDefinition : Entity
     /// <summary>Applies the self-service MFA resets (Plan.md Phase 8) whose delay has passed and that were not cancelled; idempotent, claims each request first.</summary>
     public static readonly Guid MfaResetCompletionId = Guid.Parse("00000000-0000-0000-0000-000000001950");
 
+    /// <summary>Runs due domain events (OutboxEvents) through their registered handlers, retries with backoff, and purges old processed ones.</summary>
+    public static readonly Guid DomainOutboxDispatchId = Guid.Parse("00000000-0000-0000-0000-000000001960");
+
     public string Key { get; set; } = null!;
     public string Name { get; set; } = null!;
     public string Description { get; set; } = null!;
