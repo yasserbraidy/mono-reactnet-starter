@@ -7,8 +7,4 @@
  * - `enabled`: this browser is registered for this account.
  */
 export type BrowserPushStatus =
-    | 'unsupported'
-    | 'not-configured'
-    | 'denied'
-    | 'ready'
-    | 'enabled'
+    'unsupported' | 'not-configured' | 'denied' | 'ready' | 'enabled'
