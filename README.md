@@ -174,10 +174,24 @@ docker compose up --build                 # db, then the migrator (applies the m
 |---|---|---|
 | `check-development-backend.yml`, `check-development-client.yml` | pull request into `development`, only when their own paths change | backend build, client lint. No tests |
 | `ci.yml` | pull request into `stage`, push to `stage` | full CI: `ci-backend.yml`, `ci-client.yml`, `ci-quickstart.yml`, `ci-docker.yml` |
-| `security.yml` | every Monday and by hand | dependency scan |
+| `codeql.yml` | pull request into `stage`, every Tuesday, by hand | static analysis of C# and JavaScript/TypeScript |
+| `security.yml` | every Monday and by hand | vulnerable NuGet packages, Trivy scan of the repository files |
 | `deploy-staging.yml` | by hand only | disabled |
 
 Nothing runs on a push to `development` or `main`, so run the commands below before opening a pull request.
+
+### Security scanning
+
+| Check | What fails |
+|---|---|
+| NuGet vulnerabilities (`security.yml`) | any vulnerable package |
+| Trivy on the app and migrator images (`ci-docker.yml`) | HIGH or CRITICAL vulnerabilities that have a fix |
+| Trivy on the repository files (`security.yml`: client lock file, secrets, Dockerfile) | fixable HIGH or CRITICAL vulnerabilities, HIGH or CRITICAL secrets |
+| CodeQL (`codeql.yml`) | nothing blocks the merge; alerts appear under Security > Code scanning |
+| Dependabot (`.github/dependabot.yml`) | nothing; it opens grouped pull requests into `development` monthly |
+
+Trivy lists every finding in the run summary. To accept one, add its id to `.trivyignore` with the reason in the
+comment above it and an expiry date (`exp:`). None of these checks is required for merging.
 
 ## Verify
 

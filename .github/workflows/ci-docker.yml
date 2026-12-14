@@ -5,6 +5,10 @@
 # with the React client inside, and the EF migrator) and checks that the compose file is
 # valid. Nothing is pushed. Layers are cached in the GitHub Actions cache (type=gha);
 # both builds share one scope, so the migrator reuses the app's restore and publish layers.
+#
+# Both images are scanned with Trivy: the job fails on HIGH and CRITICAL vulnerabilities that
+# have a fix (see .trivyignore for accepted findings); all other findings are shown as a
+# warning in the job summary.
 # =============================================================================
 name: CI Docker
 
@@ -25,6 +29,109 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      # -----------------------------------------------------------------------
+      # Security scan (Trivy), after the compose check.
+      # Both images are built once into the local Docker daemon and scanned. The build steps
+      # further down use the same layers (same builder, same cache scope), so nothing is built
+      # twice. They write the layer cache, which the scan builds only read.
+      # -----------------------------------------------------------------------
+      - name: Build the app image for the scan
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: runtime
+          load: true
+          push: false
+          tags: scan:app
+          cache-from: type=gha,scope=mono-reactnet
+
+      - name: Build the migrator image for the scan
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: migrator
+          load: true
+          push: false
+          tags: scan:migrator
+          cache-from: type=gha,scope=mono-reactnet
+
+      # Report: every severity, never fails. The result goes to the job summary below.
+      # The vulnerability database is cached by the action (one cache entry per day) and kept
+      # outside the workspace, so it never reaches a Docker build context.
+      - name: Scan the app image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:app
+          scanners: vuln
+          format: table
+          output: ${{ runner.temp }}/trivy-app.txt
+          exit-code: '0'
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Scan the migrator image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:migrator
+          scanners: vuln
+          format: table
+          output: ${{ runner.temp }}/trivy-migrator.txt
+          exit-code: '0'
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Show the scan report in the job summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          for name in app migrator; do
+            file="$RUNNER_TEMP/trivy-$name.txt"
+            [ -f "$file" ] || continue
+            found=$(grep -Eo 'Total: [0-9]+' "$file" | awk '{sum += $2} END {print sum + 0}')
+            {
+              echo "### Trivy: $name image ($found finding(s), all severities)"
+              echo '<details><summary>Report</summary>'
+              echo
+              echo '```'
+              cat "$file"
+              echo '```'
+              echo '</details>'
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$found" -gt 0 ]; then
+              echo "::warning title=Trivy::The $name image has $found finding(s). The build fails only for HIGH and CRITICAL findings that have a fix; see the job summary."
+            fi
+          done
+
+      # Gate: HIGH and CRITICAL only, and only when a fixed version exists (ignore-unfixed).
+      - name: Scan the app image (fail on fixable HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:app
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Scan the migrator image (fail on fixable HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan:migrator
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          hide-progress: true
+          trivyignores: .trivyignore
+          cache-dir: ${{ runner.temp }}/trivy-cache
 
       - name: Build the app image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

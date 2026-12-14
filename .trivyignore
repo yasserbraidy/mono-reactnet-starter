@@ -1,0 +1,10 @@
+# Trivy ignore list: findings we have decided to accept, each with a reason.
+#
+# One finding id per line (CVE-..., a secret rule id, ...). Put the reason in the comment line
+# right above it, and an expiry date so the decision is looked at again:
+#
+#   # Reason: not reachable, the vulnerable function is never called. Ticket/PR: <link>
+#   CVE-2099-12345 exp:2027-06-30
+#
+# Used by the image scan (ci-docker.yml) and the weekly filesystem scan (security.yml).
+# A new entry needs a code owner review like any other change. Empty on purpose today.
