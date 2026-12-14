@@ -1,0 +1,28 @@
+# Starts a direct image upload to R2: PUT the file to uploadUrl with exactly the returned headers, then call Mark Media Uploaded. Store the returned id as {{mediaId}}.
+# kind 1 = Image (video is not available). mimeType image/jpeg, image/png or image/webp; at most 5 MB, 1080 x 1440.
+# 409 Media.StorageNotConfigured unless FileStorage:Provider is Cloudflare; 422 Media.KindNotSupported.
+meta {
+  name: Create Media Upload
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/media/uploads
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "kind": 1,
+    "mimeType": "image/webp",
+    "sizeBytes": 204800,
+    "width": 1080,
+    "height": 1440
+  }
+}
