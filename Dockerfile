@@ -15,7 +15,7 @@
 # =============================================================================
 # Stage 1: build the React client (Node)
 # =============================================================================
-FROM node:20-alpine AS client-build
+FROM node:26-alpine AS client-build
 WORKDIR /client
 
 # package*.json first: the npm ci layer is reused until a dependency changes. The cache mount keeps
