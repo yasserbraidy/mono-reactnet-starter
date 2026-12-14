@@ -118,6 +118,10 @@ public static class DependencyInjection
         services.AddScoped<INotificationOutboxScheduler, HangfireNotificationOutboxScheduler>();
         services.AddScoped<NotificationOutboxJobs>();
 
+        // Direct media upload (R2 presigned URLs).
+        services.AddScoped<IMediaAssetRepository, MediaAssetRepository>();
+        services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
+
         // Domain event outbox: rows in OutboxEvents, run by the tracked DomainOutboxDispatch job. Handlers register as IOutboxEventHandler.
         services.Configure<DomainOutboxOptions>(configuration.GetSection(DomainOutboxOptions.SectionName));
         services.AddScoped<IDomainOutboxProcessor, DomainOutboxProcessor>();
@@ -204,9 +208,15 @@ public static class DependencyInjection
 
         var storageProvider = configuration["FileStorage:Provider"] ?? "Local";
         if (storageProvider.Equals("Cloudflare", StringComparison.OrdinalIgnoreCase))
+        {
             services.AddScoped<IFileStorageService, CloudflareFileStorageService>();
+            services.AddScoped<IMediaStorage, CloudflareFileStorageService>();
+        }
         else
+        {
             services.AddScoped<IFileStorageService, LocalFileStorageService>();
+            services.AddScoped<IMediaStorage, UnavailableMediaStorage>();
+        }
 
         return services;
     }
