@@ -1,38 +1,15 @@
 # =============================================================================
 # Continuous Integration: Docker images
 #
-# Builds both targets of the root Dockerfile (the app image with the React client inside, and the EF
-# migrator) on every push or pull request that touches what goes into them, and checks that the compose
-# file is valid. Nothing is pushed. Layers are cached in the GitHub Actions cache (type=gha); both builds
-# share one scope, so the migrator reuses the app's restore and publish layers.
+# Reusable: called by ci.yml. Builds both targets of the root Dockerfile (the app image
+# with the React client inside, and the EF migrator) and checks that the compose file is
+# valid. Nothing is pushed. Layers are cached in the GitHub Actions cache (type=gha);
+# both builds share one scope, so the migrator reuses the app's restore and publish layers.
 # =============================================================================
 name: CI Docker
 
 on:
-  push:
-    branches: [main, stage, development]
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'docker-compose.yml'
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Client/**'
-      - '.github/workflows/ci-docker.yml'
-  pull_request:
-    branches: [main, stage, development]
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'docker-compose.yml'
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Client/**'
-      - '.github/workflows/ci-docker.yml'
+  workflow_call:
 
 # Least privilege: these jobs only read the repository.
 permissions:

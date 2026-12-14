@@ -1,42 +1,13 @@
 # =============================================================================
 # Continuous Integration: backend (.NET)
 #
-# Runs on every push to main, stage or development, and on every pull request
-# targeting those branches, but only when backend files changed (the React client
-# has its own workflow, ci-client.yml). Working directory: the repository root,
-# where BackendStarter.slnx lives.
+# Reusable: called by ci.yml. No triggers of its own, and no concurrency group (the
+# caller has one). Working directory: the repository root, where BackendStarter.slnx lives.
 # =============================================================================
 name: CI Backend
 
 on:
-  push:
-    branches:
-      - main
-      - stage
-      - development
-    paths:
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Test/**'
-      - 'BackendStarter.slnx'
-      - 'Dockerfile'
-      - '.github/workflows/ci-backend.yml'
-  pull_request:
-    branches:
-      - main
-      - stage
-      - development
-    paths:
-      - 'Core.Api/**'
-      - 'Core.Application/**'
-      - 'Core.Domain/**'
-      - 'Core.Infrastructure/**'
-      - 'Core.Test/**'
-      - 'BackendStarter.slnx'
-      - 'Dockerfile'
-      - '.github/workflows/ci-backend.yml'
+  workflow_call:
 
 # Least privilege: these jobs only read the repository.
 permissions:

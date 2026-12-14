@@ -1,0 +1,47 @@
+# =============================================================================
+# Cheap check on pull requests into development: backend build only.
+# No tests and no publishing; the full CI runs on stage.
+# =============================================================================
+name: Development check (backend)
+
+on:
+  pull_request:
+    branches: [development]
+    paths:
+      - 'Core.Api/**'
+      - 'Core.Application/**'
+      - 'Core.Domain/**'
+      - 'Core.Infrastructure/**'
+      - 'Core.Test/**'
+      - 'BackendStarter.slnx'
+      - '.github/workflows/check-development-backend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-development-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Backend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build BackendStarter.slnx -c Release
