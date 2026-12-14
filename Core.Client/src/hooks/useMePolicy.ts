@@ -48,15 +48,23 @@ export interface MePolicyState {
  * refetches) and revalidated on window focus. While loading or on error everything policy-gated is
  * reported as NOT available — fail closed, so no option flashes that would 403. Totp and in-app
  * items must not wait for it. It is a hint; the API gate is the truth.
+ *
+ * Nothing is fetched while a forced credential or password change is pending: the API answers 403,
+ * and clearing the flag changes none of the key parts, so that error would stick until a reload.
  */
 export function useMePolicy(): MePolicyState {
     const signedIn = useSessionUser((state) => state.session.signedIn)
     const userId = useSessionUser((state) => state.user.userId)
     const workspaceId = useSessionUser((state) => state.user.workspaceId)
+    const changePending = useSessionUser(
+        (state) =>
+            state.user.mustChangeCredentials === true ||
+            state.user.mustChangePassword === true,
+    )
     const epoch = useScopeEpoch()
 
     const { data, isLoading, mutate } = useSWR<MePolicy | null>(
-        signedIn && userId
+        signedIn && userId && !changePending
             ? [ME_POLICY_KEY, userId, workspaceId ?? null, epoch]
             : null,
         () => apiGetMyPolicy(),
