@@ -97,6 +97,7 @@ needs a real provider round trip (so it is not proven); **Open** = code still mi
 | 18 Rotation anomaly | Done | none | covered by tests; only meaningful with real traffic |
 | 19 Security checkup | Partly: findings 12-17 fixed (Google `nonce` required, single-use MFA challenge, atomic counters and code use, push token takeover rule); OWASP ZAP scan (admin session) and local load test run 2026-12-04; still open: non-admin and API-key scans, capacity test on real hardware, decision on the remaining Lows; not signed off | none | finish the open items below before calling the app production-ready |
 | Jobs engine | Done | none | `/jobs` page, trigger a job, watch the live log |
+| Domain outbox | Done: table, per-minute job, retry and dead letter, push handler base class. No concrete event yet, no admin view | none | covered by tests only |
 
 ### Step 4 - Before real users
 

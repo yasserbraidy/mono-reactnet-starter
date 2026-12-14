@@ -2116,6 +2116,14 @@ docker run --rm backend-starter-migrator --connection "Host=…;Database=…;Use
 
 ---
 
+## Domain event outbox
+
+A command handler adds an `OutboxEvent` in the same `SaveChanges` as its change; the per-minute job
+`DomainOutboxDispatch` runs the `IOutboxEventHandler` registered for its type, with retries and a dead letter.
+Delivery is at least once, so handlers must be idempotent. Full rules: [`CLAUDE.md`](CLAUDE.md) → "Domain outbox".
+
+---
+
 ## CI/CD Pipelines
 
 ### ci.yml — Continuous Integration
