@@ -9,6 +9,7 @@ using Core.Application.Common.Interfaces.Notifications;
 using Core.Application.Common.Interfaces.Repositories;
 using Core.Application.Common.Limits;
 using Core.Application.Common.Options;
+using Core.Infrastructure.Events;
 using Core.Infrastructure.Notifications;
 using Core.Infrastructure.Webhooks;
 using Core.Infrastructure.Audit;
@@ -116,6 +117,10 @@ public static class DependencyInjection
         services.AddScoped<INotificationOutboxProcessor, NotificationOutboxProcessor>();
         services.AddScoped<INotificationOutboxScheduler, HangfireNotificationOutboxScheduler>();
         services.AddScoped<NotificationOutboxJobs>();
+
+        // Domain event outbox: rows in OutboxEvents, run by the tracked DomainOutboxDispatch job. Handlers register as IOutboxEventHandler.
+        services.Configure<DomainOutboxOptions>(configuration.GetSection(DomainOutboxOptions.SectionName));
+        services.AddScoped<IDomainOutboxProcessor, DomainOutboxProcessor>();
 
         services.AddDbContext<CoreDbContext>((sp, options) =>
         {
