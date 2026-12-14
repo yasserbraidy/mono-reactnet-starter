@@ -42,11 +42,25 @@ Ports differ from the guides too: API https 7125 and http 5121 (guides: 7025, 51
 - `dotnet test` and `dotnet ef` must never need or start npm.
 - `.dockerignore`: never exclude `Core.Client/docs/` or `Core.Client/.claude/` (Tailwind scans them; the CSS changes). Re-check the CSS hash after any change (see README, Docker).
 
+## Branches and pull requests
+
+- Every task gets its own short-lived branch from `development` and one concern, with a draft PR into `development`.
+  Delete the branch after the merge. Merge with a merge commit, never squash or rebase.
+- Promotion only: `development` -> `stage` -> `main`, hotfixes included. No direct pushes to these three.
+  `promotion-guard.yml` fails a PR with the wrong head branch; blocking the merge needs a branch rule.
+- PR size in changed lines: over 400 warns (say why it cannot be split), over 1000 fails unless the PR has the
+  `size-exception` label. Generated migration files and lock files are not counted.
+- Fill in every section of the PR template. UI or behaviour changes need visual proof.
+- Where a starter guide says to merge into `development` locally or push before ending a session, these rules and
+  "Ask before every `git push`" win.
+
 ## What CI runs
 
 - PR into `development`: backend build and client lint, each only when that part changed. No tests.
 - PR into `stage` and push to `stage`: full CI (`ci.yml`: backend tests, client build, quick start, Docker build).
-- Nothing runs on push to `development` or `main`. No images are published.
+- Push to `stage` also publishes `ghcr.io/<repository>` and `-migrator`, tagged `tree-<git tree hash>`, after the other jobs pass.
+- Push to `main`: `main.yml` retags those images `main`; if they are missing it runs the full CI and publishes them.
+- Nothing runs on push to `development`.
 - Security: CodeQL on PRs into `stage` and weekly; Trivy on both images in `ci-docker.yml` and on the repository
   files in `security.yml`; Dependabot monthly. Accepted findings go in `.trivyignore` with a reason and an expiry date.
   Third-party actions are pinned to a commit SHA with the version in a comment.

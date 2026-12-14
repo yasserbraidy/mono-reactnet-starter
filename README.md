@@ -166,7 +166,8 @@ docker compose up --build                 # db, then the migrator (applies the m
   changed `index-BA6kUbBu.css` into `index-CHdf7aYE.css`. After any change, build the client from a clean
   checkout and from the image and compare the hash-named files (they must match).
 - CI (`ci-docker.yml`) builds both targets with the GitHub Actions layer cache (`type=gha`) and validates the
-  compose file. It publishes nothing.
+  compose file. On a push to `stage` it publishes `ghcr.io/<repository>` and `ghcr.io/<repository>-migrator`, tagged
+  `tree-<git tree hash>`; `main.yml` retags them `main`.
 
 ## CI
 
@@ -175,10 +176,13 @@ docker compose up --build                 # db, then the migrator (applies the m
 | `check-development-backend.yml`, `check-development-client.yml` | pull request into `development`, only when their own paths change | backend build, client lint. No tests |
 | `ci.yml` | pull request into `stage`, push to `stage` | full CI: `ci-backend.yml`, `ci-client.yml`, `ci-quickstart.yml`, `ci-docker.yml` |
 | `codeql.yml` | pull request into `stage`, every Tuesday, by hand | static analysis of C# and JavaScript/TypeScript |
+| `main.yml` | push to `main` | retags the images `stage` published; runs the full CI only if they are missing |
+| `pr-size.yml` | pull request into `development`, `stage` or `main` | warns over 400 changed lines, fails over 1000 (label `size-exception` allows it) |
+| `promotion-guard.yml` | pull request into `stage` or `main` | fails unless the head is `development` (into `stage`) or `stage` (into `main`) |
 | `security.yml` | every Monday and by hand | vulnerable NuGet packages, Trivy scan of the repository files |
 | `deploy-staging.yml` | by hand only | disabled |
 
-Nothing runs on a push to `development` or `main`, so run the commands below before opening a pull request.
+Nothing runs on a push to `development`, so run the commands below before opening a pull request.
 
 ### Security scanning
 
