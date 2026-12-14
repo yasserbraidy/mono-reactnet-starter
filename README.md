@@ -151,8 +151,8 @@ Vite build with `/api/v1`), `build` (.NET SDK: `.csproj` files, then restore, th
 bundle) and `runtime` (non-root, no SDK and no Node). A plain `docker build .` produces `runtime`.
 
 ```bash
-cp .env.example .env                      # fill in POSTGRES_PASSWORD, JWT_KEY, SEED_ADMIN_PASSWORD (.env is git-ignored)
-docker compose up --build                 # db, then the migrator (applies the migrations and exits), then the app
+cp .env.example .env                      # fill in POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_KEY, SEED_ADMIN_PASSWORD (.env is git-ignored)
+docker compose up --build                 # db and redis, then the migrator (applies the migrations and exits), then the app
 ```
 
 - App: http://localhost:5210 (`APP_PORT` changes it). The database is on `127.0.0.1:5451`, apart from the
