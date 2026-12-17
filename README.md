@@ -14,6 +14,8 @@ production (see [Status](#status)).
 Runtime: React at `/`, the API at `/api/v1`. In development one `dotnet run` starts both (below). In
 production one published app serves both: see "Publish and run as one app".
 
+> **Licensing note.** The code and docs are MIT. `Core.Client/src/kit/` and `Core.Client/public/img/` are derived from a commercially licensed UI template and are **not** covered by the MIT grant; see [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) before reusing them.
+
 ## Features
 
 **Authentication and sessions**
