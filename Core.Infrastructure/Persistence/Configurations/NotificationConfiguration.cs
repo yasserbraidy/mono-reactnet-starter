@@ -21,6 +21,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(x => x.TargetScope).IsRequired();
         builder.Property(x => x.IsDeleted).IsRequired().HasDefaultValue(false);
 
+        builder.HasIndex(x => x.WorkspaceId);
         builder.HasIndex(x => x.CreatedByUserId);
         builder.HasIndex(x => new { x.CreatedByUserId, x.CreatedAt });
         builder.HasIndex(x => x.IsDeleted);

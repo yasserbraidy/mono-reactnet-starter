@@ -6,6 +6,9 @@ namespace Core.Domain.Notifications;
 public sealed class UserNotification : Entity
 {
     public Guid NotificationId { get; set; }
+
+    /// <summary>Same value as the parent notification (null = platform-wide).</summary>
+    public Guid? WorkspaceId { get; set; }
     public Guid UserId { get; set; }
     public bool IsRead { get; set; }
     public DateTimeOffset? ReadAt { get; set; }
