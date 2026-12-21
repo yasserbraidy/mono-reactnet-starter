@@ -23,6 +23,9 @@ public enum NotificationOutboxStatus
 public sealed class NotificationOutboxMessage : Entity
 {
     public Guid NotificationId { get; set; }
+
+    /// <summary>Same value as the parent notification (null = platform-wide).</summary>
+    public Guid? WorkspaceId { get; set; }
     public Notification Notification { get; set; } = null!;
 
     /// <summary>The user the notification was addressed to (no FK: the row is short-lived and must survive the user's deletion).</summary>

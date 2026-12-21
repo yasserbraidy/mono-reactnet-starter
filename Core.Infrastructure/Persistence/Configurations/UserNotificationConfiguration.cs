@@ -15,6 +15,7 @@ public sealed class UserNotificationConfiguration : IEntityTypeConfiguration<Use
         builder.Property(x => x.IsArchived).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.DeliveredAt).IsRequired();
 
+        builder.HasIndex(x => x.WorkspaceId);
         builder.HasIndex(x => new { x.UserId, x.IsRead });
         builder.HasIndex(x => new { x.UserId, x.DeliveredAt });
         builder.HasIndex(x => new { x.NotificationId, x.UserId }).IsUnique();
