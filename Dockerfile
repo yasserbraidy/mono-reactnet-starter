@@ -84,6 +84,9 @@ RUN dotnet ef migrations bundle \
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS migrator
 # Pick up Ubuntu security fixes published after the base image was built (Trivy fails the image on fixable HIGH/CRITICAL).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+# /usr/bin/pebble is a Go service manager that ships in the base image, belongs to no package and is never run here.
+# Trivy fails the image on its fixable HIGH findings (stale Go stdlib), and apt cannot update it, so it is removed.
+RUN rm -f /usr/bin/pebble
 WORKDIR /app
 COPY --from=migrations-build /app/efbundle .
 # appsettings.json is read only for the design-time host; the connection string
@@ -98,6 +101,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 
 # Same reason as the migrator stage: apply security updates newer than the base image.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+RUN rm -f /usr/bin/pebble
 
 # Non-root user: if the app is compromised, the attacker does not get root in the container.
 # The aspnet:11.0 base image is Ubuntu-based and has no addgroup/adduser wrappers,
