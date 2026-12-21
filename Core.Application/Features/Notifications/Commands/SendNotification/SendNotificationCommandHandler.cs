@@ -58,6 +58,12 @@ public sealed class SendNotificationCommandHandler(
 
         var now = DateTimeOffset.UtcNow;
 
+        // Workspace of the notification: the sender's session workspace for a workspace admin, the single targeted workspace for a platform
+        // admin, otherwise null (a platform-wide send to all users or several workspaces).
+        Guid? notificationWorkspaceId = !caller.IsPlatformAdmin
+            ? caller.WorkspaceId
+            : request.Targeting is { Scope: TargetScope.ByWorkspace, WorkspaceIds.Count: 1 } ? request.Targeting.WorkspaceIds[0] : null;
+
         var notification = new Notification
         {
             Id              = Guid.NewGuid(),
@@ -72,7 +78,8 @@ public sealed class SendNotificationCommandHandler(
             ScheduledAt     = request.ScheduledAt,
             ExpiresAt       = request.ExpiresAt,
             SentAt          = now,
-            CreatedByUserId = caller.UserId
+            CreatedByUserId = caller.UserId,
+            WorkspaceId     = notificationWorkspaceId
         };
 
         notificationRepository.Add(notification);
@@ -84,6 +91,7 @@ public sealed class SendNotificationCommandHandler(
                 {
                     Id            = Guid.NewGuid(),
                     NotificationId = notification.Id,
+                    WorkspaceId   = notification.WorkspaceId,
                     RecipientType = RecipientType.Workspace,
                     RecipientId   = workspaceId
                 }));
@@ -95,6 +103,7 @@ public sealed class SendNotificationCommandHandler(
                 {
                     Id            = Guid.NewGuid(),
                     NotificationId = notification.Id,
+                    WorkspaceId   = notification.WorkspaceId,
                     RecipientType = RecipientType.User,
                     RecipientId   = userId
                 }));
@@ -115,6 +124,7 @@ public sealed class SendNotificationCommandHandler(
             {
                 Id             = Guid.NewGuid(),
                 NotificationId = notification.Id,
+                WorkspaceId    = notification.WorkspaceId,
                 UserId         = userId,
                 IsRead         = false,
                 IsArchived     = false,
@@ -184,6 +194,7 @@ public sealed class SendNotificationCommandHandler(
             {
                 Id = Guid.NewGuid(),
                 NotificationId = notification.Id,
+                WorkspaceId    = notification.WorkspaceId,
                 UserId = phone.UserId,
                 Channel = NotificationChannel.WhatsApp,
                 Recipient = e164,
