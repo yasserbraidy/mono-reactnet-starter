@@ -17,6 +17,9 @@ public sealed class Notification : AuditableEntity
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
     public Guid CreatedByUserId { get; set; }
+
+    /// <summary>The workspace this notification belongs to. Null = a platform-wide or system notification (security alerts, send to all users).</summary>
+    public Guid? WorkspaceId { get; set; }
     public bool IsDeleted { get; set; }
 
     public List<NotificationRecipient> Recipients { get; set; } = [];

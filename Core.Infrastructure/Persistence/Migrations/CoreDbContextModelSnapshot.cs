@@ -17,7 +17,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214192819_AddMediaAssets";
+    public override string LastMigrationId => "20261221091138_AddNotificationWorkspaceId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2873,6 +2873,9 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("UpdatedBy")
                     .HasColumnType("text");
 
+                b.Property<Guid?>("WorkspaceId")
+                    .HasColumnType("uuid");
+
                 b.HasKey("Id");
 
                 b.HasIndex("CreatedAt");
@@ -2880,6 +2883,8 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CreatedByUserId");
 
                 b.HasIndex("IsDeleted");
+
+                b.HasIndex("WorkspaceId");
 
                 b.HasIndex("CreatedByUserId", "CreatedAt");
 
@@ -2941,6 +2946,9 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("WorkspaceId")
+                    .HasColumnType("uuid");
+
                 b.HasKey("Id");
 
                 b.HasIndex("NotificationId");
@@ -2963,6 +2971,9 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("RecipientType")
                     .HasColumnType("integer");
+
+                b.Property<Guid?>("WorkspaceId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id");
 
@@ -2999,7 +3010,12 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("WorkspaceId")
+                    .HasColumnType("uuid");
+
                 b.HasKey("Id");
+
+                b.HasIndex("WorkspaceId");
 
                 b.HasIndex("NotificationId", "UserId")
                     .IsUnique();
